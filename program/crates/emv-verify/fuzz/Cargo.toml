@@ -1,0 +1,29 @@
+[package]
+name = "emv-verify-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2021"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+emv-verify = { path = ".." }
+
+# Not part of the card-vault workspace (needs nightly + cargo-fuzz).
+[workspace]
+
+[[bin]]
+name = "verify"
+path = "fuzz_targets/verify.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "verify_mutated"
+path = "fuzz_targets/verify_mutated.rs"
+test = false
+doc = false
+bench = false

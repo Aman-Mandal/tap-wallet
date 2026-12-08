@@ -1,0 +1,12 @@
+[package]
+name = "emv-verify"
+version = "0.1.0"
+edition = "2021"
+description = "No-heap verifier for EMV card dynamic signatures (RSA e=3 + SHA-1) for use inside Solana programs"
+
+[features]
+default = []
+# counts inner-loop multiply-add steps so we can estimate compute units natively
+count = []
+
+[dependencies]

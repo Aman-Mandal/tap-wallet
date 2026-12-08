@@ -1,0 +1,9 @@
+[workspace]
+resolver = "2"
+members = ["crates/emv-verify", "programs/card-vault"]
+
+[profile.release]
+overflow-checks = true
+lto = "fat"
+codegen-units = 1
+opt-level = 3
