@@ -88,6 +88,12 @@ export default function Settings() {
           <Section title="Safety">
             <View style={{ gap: 8 }}>
               <Row icon="shield" title="Security" subtitle="Cards, freeze" onPress={() => router.push('/(tabs)/security')} />
+              <Row
+                icon="key"
+                title="Phone key"
+                subtitle={w.phoneHolder?.kind === 'wallet' ? `Held by ${w.phoneHolder.label ?? 'your wallet app'} (Mobile Wallet Adapter)` : 'Kept by tap in this phone’s secure storage'}
+                chevron={false}
+              />
               <Row icon="fingerprint" title="Ask on every send" subtitle="Otherwise one unlock per session" chevron={false} right={<Toggle value={w.askEverySend} onChange={w.setAskEverySend} />} />
               <Row icon="refresh" title="Recovery" subtitle="If you lose this phone or a card" onPress={() => router.push('/recovery')} />
             </View>

@@ -130,8 +130,8 @@ export default function Welcome() {
           </T>
         </Rise>
         <Rise i={1} base={1000} style={{ marginTop: 18, gap: 14 }}>
-          <Button label="Get started" kind="hero" onPress={() => router.push('/onboarding/create')} />
-          <Press onPress={() => router.push('/restore')} hapticKind="select" style={{ alignSelf: 'center', padding: 6 }}>
+          <Button label="Get started" kind="hero" onPress={() => router.push('/onboarding/key')} />
+          <Press onPress={() => router.push({ pathname: '/onboarding/key', params: { next: 'restore' } })} hapticKind="select" style={{ alignSelf: 'center', padding: 6 }}>
             <T v="bodyMedium" color={colors.w80}>
               I already have a wallet
             </T>

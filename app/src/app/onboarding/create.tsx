@@ -19,7 +19,8 @@ import { humanError } from '@/chain/rpc';
 import { FAUCET_URL } from '@/chain/config';
 import { toast } from '@/components/Toast';
 
-const STEPS = ['Creating this phone’s key', 'Storing it in the secure enclave', 'Getting test SOL for network fees', 'Ready for your bank card'];
+const STEPS_BUILTIN = ['Creating this phone’s key', 'Storing it in secure storage', 'Getting test SOL for network fees', 'Ready for your bank card'];
+const STEPS_WALLET = ['Using the key in your wallet', 'Nothing secret stored in tap', 'Getting test SOL for network fees', 'Ready for your bank card'];
 
 function Spinner() {
   const r = useSharedValue(0);
@@ -36,6 +37,7 @@ function Spinner() {
  */
 export default function Create() {
   const w = useWallet();
+  const STEPS = w.phoneHolder?.kind === 'wallet' ? STEPS_WALLET : STEPS_BUILTIN;
   const [done, setDone] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [feeAddr, setFeeAddr] = useState<string | null>(null);

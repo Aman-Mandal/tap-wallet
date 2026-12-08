@@ -7,7 +7,7 @@ import { conn, humanError, retry } from '@/chain/rpc';
 import * as V from '@/chain/vault';
 import * as S from '@/chain/swap';
 import { POLICY, waitText } from '@/chain/config';
-import { createPhoneKey, deletePhoneKey, loadPhoneKey } from '@/chain/keys';
+import { connectWallet as mwaConnect, createPhoneKey, deletePhoneKey, isWallet, loadPhoneKey, type PhoneSigner } from '@/chain/keys';
 import { deleteTestCard, type CardKind, type Tap } from '@/chain/card';
 import { DEFAULT_COUNTRY, type SigKind } from '@/chain/emv';
 import { fundPhone, fundWallet, sponsorEnabled, SponsorError } from '@/chain/sponsor';
@@ -99,7 +99,13 @@ function useWalletState() {
   const [netError, setNetError] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [swapDraft, setSwapDraft] = useState<SwapDraft | null>(null);
-  const phone = useRef<Keypair | null>(null);
+  const phone = useRef<PhoneSigner | null>(null);
+  /** Who holds the phone key: a Mobile Wallet Adapter wallet (Seed Vault / wallet app) or this app. */
+  const [phoneHolder, setPhoneHolder] = useState<{ kind: 'wallet' | 'builtin'; label?: string } | null>(null);
+  const setPhone = (k: PhoneSigner | null) => {
+    setPhone(k);
+    setPhoneHolder(!k ? null : isWallet(k) ? { kind: 'wallet', label: k.label } : { kind: 'builtin' });
+  };
   const localRef = useRef(local);
   const chainRef = useRef(chain);
   const busy = useRef(false);
@@ -140,7 +146,7 @@ function useWalletState() {
         if (raw) l = { ...EMPTY, ...(JSON.parse(raw) as Local) };
       } catch {}
       const k = await loadPhoneKey().catch(() => null);
-      phone.current = k;
+      setPhone(k);
       if (k && !l.ms) {
         const found = await V.findVaultByOwner(k.publicKey).catch(() => null);
         if (found) l = { ...l, ms: found.msPda.toBase58() };
@@ -266,17 +272,26 @@ function useWalletState() {
   /** Step 1: phone key in the secure store + test SOL for network fees (devnet faucet). */
   const preparePhone = useCallback(async () => {
     const k = await createPhoneKey();
-    phone.current = k;
+    setPhone(k);
     const bal = await retry(() => conn.getBalance(k.publicKey, 'confirmed'));
     setFeeLamports(bal);
     if (bal < 0.05 * LAMPORTS_PER_SOL) await fundFees(k.publicKey);
     return k.publicKey.toBase58();
   }, []);
 
+  /** Phone key held by a Mobile Wallet Adapter wallet (Seed Vault on Seeker, or a wallet app). Opens the wallet picker. */
+  const connectWallet = useCallback(async () => {
+    const k = await mwaConnect();
+    setPhone(k);
+    track('wallet_connected', {});
+    return { address: k.publicKey.toBase58(), label: k.label };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   /** The phone key's address (creates the key if missing; idempotent). Shown when the faucet fails so the user can fund it. */
   const phoneAddress = useCallback(async () => {
     const k = await createPhoneKey();
-    phone.current = k;
+    setPhone(k);
     return k.publicKey.toBase58();
   }, []);
 
@@ -420,7 +435,7 @@ function useWalletState() {
   const restoreFind = useCallback(async (recovery: Keypair) => {
     restoreCtx.current = null;
     const k = await createPhoneKey();
-    phone.current = k;
+    setPhone(k);
     const v = await V.findVaultByRecovery(recovery.publicKey);
     if (!v) throw new Error('No wallet uses this recovery phrase. It may have been used already or replaced by a newer one.');
     const st = await V.loadVault(v);
@@ -664,7 +679,7 @@ function useWalletState() {
     for (const [kh, c] of Object.entries(localRef.current.cards)) if (c.kind === 'test') await deleteTestCard(kh);
     await deletePhoneKey();
     await AsyncStorage.removeItem(STORE_KEY).catch(() => {});
-    phone.current = null;
+    setPhone(null);
     setLocal(EMPTY);
     setChain(null);
     setHoldings([]);
@@ -819,6 +834,8 @@ function useWalletState() {
     tapCards,
     preparePhone,
     phoneAddress,
+    connectWallet,
+    phoneHolder,
     createWallet,
     finishOnboarding,
     prepareSend,
