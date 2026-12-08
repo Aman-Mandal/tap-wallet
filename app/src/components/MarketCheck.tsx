@@ -23,11 +23,13 @@ export function MarketCheck({ tokens, swap }: { tokens: Tok[]; swap?: { inId: st
     let live = true;
     (async () => {
       const out: Warning[] = [];
+      let noData = false;
       const mints = tokens.map((t) => mainnetMint(t.id));
       const [infos, prices] = await Promise.all([Promise.all(mints.map((m) => (m ? marketToken(m) : Promise.resolve(null)))), marketPrices(mints.filter((m): m is string => !!m))]);
       tokens.forEach((t, i) => {
         const m = mints[i];
         if (!m) out.push({ level: 'warn', text: `${t.symbol}: devnet test token with no market data. Check you meant this token.` });
+        else if (!infos[i]) noData = true;
         else for (const w of tokenWarnings(infos[i], { known: true })) out.push({ ...w, text: `${t.symbol}: ${w.text}` });
       });
       if (swap) {
@@ -41,8 +43,10 @@ export function MarketCheck({ tokens, swap }: { tokens: Tok[]; swap?: { inId: st
           else out.unshift({ level: 'info', text: diff < 0 ? `Rate within ${a}% of the ${MARKET_SOURCE} market price.` : `Rate at or above the ${MARKET_SOURCE} market price.` });
         }
       }
+      // No answer from the market service: say so, never "passed".
+      if (noData) out.push({ level: 'warn', text: `${MARKET_SOURCE} data is unavailable right now, so these tokens weren’t checked.` });
       if (live) setItems(out);
-    })().catch(() => live && setItems([]));
+    })().catch(() => live && setItems([{ level: 'warn', text: `${MARKET_SOURCE} data is unavailable right now, so nothing was checked.` }]));
     return () => {
       live = false;
     };
