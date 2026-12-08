@@ -1,0 +1,21 @@
+[package]
+name = "card-vault"
+version = "0.1.0"
+edition = "2021"
+description = "Devnet test program: verifies a bank card's EMV dynamic signature on-chain and logs compute units"
+
+[lib]
+crate-type = ["cdylib", "lib"]
+
+[features]
+no-entrypoint = []
+custom-heap = []
+custom-panic = []
+
+[dependencies]
+emv-verify = { path = "../../crates/emv-verify" }
+solana-program = "5.2.0"
+solana-system-interface = { version = "3.1.0", features = ["bincode"] }
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("solana"))'] }
