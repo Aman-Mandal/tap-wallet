@@ -33,6 +33,20 @@ Without Docker: `npm start` (reads `.env`). Settings: `.env.example`.
 The sponsor key is a dedicated devnet key. Never reuse the card-vault upgrade authority here,
 and never use this key on mainnet.
 
+## Market data (CoinGecko proxy)
+
+The app gets prices, token details and charts from CoinGecko through this service, so the API key never ships in the
+APK. Set `COINGECKO_API_KEY` (and `COINGECKO_PLAN=pro` for Analyst keys, `demo` for a free Demo key).
+
+| Route | CoinGecko endpoint(s) | Cache |
+|---|---|---|
+| `GET /v1/market/prices?mints=a,b` (≤ 30) | `/onchain/simple/networks/solana/token_price/…` (price, 24 h change, market cap, volume) | 30 s |
+| `GET /v1/market/token?mint=…` | `/onchain/networks/solana/tokens/{mint}/info` + `/tokens/{mint}/pools` (GT score, holders, top-10 share, liquidity, top pool) | 10 min |
+| `GET /v1/market/chart?mint=…&range=1d\|7d\|30d` | `/onchain/networks/solana/pools/{top pool}/ohlcv/…` | 2–30 min |
+
+Mints are validated, replies contain only the fields the app shows plus `source: "CoinGecko"`, the last good answer is
+served if CoinGecko is down, and each IP gets 120 requests a minute. `GET /health` shows `market: true` once a key is set.
+
 ## App
 
 The app reads the service URL from `EXPO_PUBLIC_SPONSOR_URL`. Local: `http://localhost:8787` (emulator: `http://10.0.2.2:8787`;

@@ -4,6 +4,7 @@
 //   POST /v1/fund/wallet { owner }    -> WALLET_GRANT_SOL once to the wallet that phone key owns (found on chain)
 //   GET  /health                      -> sponsor address + balance, today's spend, totals
 // DEVNET ONLY. No accounts, no card data: the ledger holds addresses, amounts, client IPs and times.
+import { chart, marketEnabled, marketLimit, MarketError, prices, token } from './market.ts';
 import http from 'node:http';
 import { LAMPORTS_PER_SOL, PublicKey } from '@solana/web3.js';
 import { config } from './config.ts';
@@ -120,6 +121,7 @@ async function health() {
     grants: { phone: sol(config.phoneGrant), wallet: sol(config.walletGrant) },
     today: sol(db.lamportsSince(dayStart())),
     dailyCap: sol(config.dailyCap),
+    market: marketEnabled,
     totals: Object.fromEntries(db.totals().map((t) => [t.kind, { count: t.n, sol: sol(t.s) }])),
   };
 }
@@ -169,7 +171,16 @@ const routes: Record<string, (req: http.IncomingMessage) => Promise<unknown>> = 
   'GET /v1/ip': async (req) => ({ ip: clientIp(req) }),
   'POST /v1/fund/phone': async (req) => fundPhone(await readJson(req), clientIp(req)),
   'POST /v1/fund/wallet': async (req) => fundWallet(await readJson(req), clientIp(req)),
+  'GET /v1/market/prices': async (req) => market(req, prices),
+  'GET /v1/market/token': async (req) => market(req, token),
+  'GET /v1/market/chart': async (req) => market(req, chart),
 };
+
+/** CoinGecko proxy routes (src/market.ts): per-IP limit, query string only. */
+function market(req: http.IncomingMessage, fn: (q: URLSearchParams) => Promise<unknown>) {
+  marketLimit(clientIp(req));
+  return fn(new URL(req.url ?? '/', 'http://x').searchParams);
+}
 
 const server = http.createServer(async (req, res) => {
   const reply = (status: number, body: unknown) => {
@@ -183,6 +194,7 @@ const server = http.createServer(async (req, res) => {
     reply(200, await route(req));
   } catch (e) {
     if (e instanceof HttpError) return reply(e.status, { error: e.code, message: e.message, ...e.extra });
+    if (e instanceof MarketError) return reply(e.status, { error: e.code, message: e.message });
     console.error(e);
     reply(500, { error: 'internal', message: 'Something went wrong' });
   }
