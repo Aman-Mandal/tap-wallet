@@ -103,7 +103,7 @@ function useWalletState() {
   /** Who holds the phone key: a Mobile Wallet Adapter wallet (Seed Vault / wallet app) or this app. */
   const [phoneHolder, setPhoneHolder] = useState<{ kind: 'wallet' | 'builtin'; label?: string } | null>(null);
   const setPhone = (k: PhoneSigner | null) => {
-    setPhone(k);
+    phone.current = k;
     setPhoneHolder(!k ? null : isWallet(k) ? { kind: 'wallet', label: k.label } : { kind: 'builtin' });
   };
   const localRef = useRef(local);
