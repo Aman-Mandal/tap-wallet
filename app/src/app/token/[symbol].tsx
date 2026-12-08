@@ -1,11 +1,11 @@
-import React from 'react';
-import { Linking, RefreshControl, ScrollView, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Linking, RefreshControl, ScrollView, View, useWindowDimensions } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import Animated from 'react-native-reanimated';
 import { Screen } from '@/components/Screen';
 import { T } from '@/components/Text';
 import { Button } from '@/components/Button';
-import { Coin, Row, TopBar } from '@/components/Bits';
+import { Chip, Coin, Row, TopBar } from '@/components/Bits';
 import { RollingNumber } from '@/components/RollingNumber';
 import { TxRow } from '@/components/LightRow';
 import { useNow } from '@/components/Effects';
@@ -14,16 +14,64 @@ import { colors } from '@/lib/theme';
 import { shortAddr, token, usd } from '@/lib/format';
 import { explorerAddr } from '@/chain/config';
 import { rise, pop } from '@/lib/motion';
+import { PriceChart } from '@/components/PriceChart';
+import { marketChart, marketEnabled, marketPrices, marketToken, MARKET_SOURCE, type ChartRange, type Price, type TokenInfo } from '@/chain/market';
+import { mainnetMint } from '@/chain/tokens';
 
 const pct = (n: number) => `${n >= 0 ? '+' : '−'}${Math.abs(n).toFixed(2)}%`;
+const big = (n: number | null | undefined) =>
+  n == null ? '—' : n >= 1e9 ? `$${(n / 1e9).toFixed(2)}B` : n >= 1e6 ? `$${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `$${(n / 1e3).toFixed(1)}K` : usd(n);
+const count = (n: number | null | undefined) => (n == null ? '—' : n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}K` : String(n));
+const RANGES: [ChartRange, string][] = [['1d', '1D'], ['7d', '7D'], ['30d', '30D']];
 
-/** One token: balance from devnet, price + 24 h change from Jupiter (mainnet twin), and its payments. */
+/** CoinGecko market data for a token's mainnet twin: chart, market cap, volume, liquidity, holders, trust score. */
+function useMarket(mint: string | undefined, range: ChartRange) {
+  const [chart, setChart] = useState<{ key: string; points: [number, number][] } | null>(null);
+  const [info, setInfo] = useState<TokenInfo | null>(null);
+  const [price, setPrice] = useState<Price | null>(null);
+  useEffect(() => {
+    if (!mint || !marketEnabled) return;
+    let live = true;
+    marketToken(mint).then((v) => live && setInfo(v));
+    marketPrices([mint]).then((p) => live && setPrice(p[mint] ?? null));
+    return () => {
+      live = false;
+    };
+  }, [mint]);
+  useEffect(() => {
+    if (!mint || !marketEnabled) return;
+    let live = true;
+    marketChart(mint, range).then((v) => live && setChart({ key: mint + range, points: v }));
+    return () => {
+      live = false;
+    };
+  }, [mint, range]);
+  // null while the selected range is loading
+  const points = chart && mint && chart.key === mint + range ? chart.points : null;
+  return { points, info, price };
+}
+
+/** One token: balance from devnet; price, chart and market facts from CoinGecko (mainnet twin); its payments. */
 export default function TokenDetail() {
   const { symbol } = useLocalSearchParams<{ symbol: string }>();
   const w = useWallet();
   const now = useNow();
+  const { width } = useWindowDimensions();
+  const [range, setRange] = useState<ChartRange>('1d');
   const t = w.tokens.find((x) => x.id === symbol) ?? w.tokens.find((x) => x.symbol === symbol);
+  const mint = t ? mainnetMint(t.id) : undefined;
+  const m = useMarket(mint, range);
   if (!t) return null;
+  const facts: [string, string][] = m.info || m.price
+    ? [
+        ['Market cap', big(m.price?.marketCap)],
+        ['24 h volume', big(m.price?.volume24h)],
+        ['Liquidity', big(m.info?.liquidityUsd)],
+        ['Holders', count(m.info?.holders.count)],
+        ['Top 10 hold', m.info?.holders.top10Pct != null ? `${Math.round(m.info.holders.top10Pct)}%` : '—'],
+        ['Trust score', m.info?.gtScore != null ? `${Math.round(m.info.gtScore)}/100` : '—'],
+      ]
+    : [];
   const txs = w.txs.filter((x) => x.tokenId === t.id);
   const stats: [string, string][] = [
     ['Price', t.hasPrice ? usd(t.price, t.price < 1.5 ? 4 : 2) : '—'],
@@ -57,9 +105,46 @@ export default function TokenDetail() {
         </Animated.View>
         <View style={{ paddingHorizontal: 20, marginTop: 10 }}>
           <T v="caption" color={colors.w40}>
-            {t.hasPrice ? 'Price from Jupiter (mainnet). Your balance is test money on Solana devnet.' : 'Balance on Solana devnet.'}
+            {t.hasPrice ? `Price from ${t.priceSource ?? MARKET_SOURCE} (mainnet). Your balance is test money on Solana devnet.` : 'Balance on Solana devnet.'}
           </T>
         </View>
+        {marketEnabled && mint && (
+          <Animated.View entering={rise(220)} style={{ marginTop: 22, gap: 12 }}>
+            <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 20 }}>
+              {RANGES.map(([r, label]) => (
+                <Chip key={r} label={label} active={range === r} onPress={() => setRange(r)} />
+              ))}
+            </View>
+            <View style={{ height: 150, justifyContent: 'center' }}>
+              {m.points === null ? null : m.points.length < 2 ? (
+                <T v="caption" color={colors.w40} center>
+                  No chart for this range
+                </T>
+              ) : (
+                <PriceChart points={m.points} width={width} />
+              )}
+            </View>
+            {!!facts.length && (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingHorizontal: 20 }}>
+                {facts.map(([k, v]) => (
+                  <View key={k} style={{ width: (width - 40 - 20) / 3, padding: 12, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.06)', gap: 2 }}>
+                    <T v="bodyMedium" numberOfLines={1} adjustsFontSizeToFit>
+                      {v}
+                    </T>
+                    <T v="caption" color={colors.w55}>
+                      {k}
+                    </T>
+                  </View>
+                ))}
+              </View>
+            )}
+            <View style={{ paddingHorizontal: 20 }}>
+              <T v="caption" color={colors.w40}>
+                Data by {MARKET_SOURCE} API
+              </T>
+            </View>
+          </Animated.View>
+        )}
         <View style={{ flexDirection: 'row', gap: 12, paddingHorizontal: 20, marginTop: 22 }}>
           <Button style={{ flex: 1 }} label="Send" icon="send" onPress={() => router.push('/send')} disabled={t.amount <= 0 || w.frozen} />
           <Button style={{ flex: 1 }} label="Receive" kind="ghost" icon="receive" onPress={() => router.push('/receive')} />
