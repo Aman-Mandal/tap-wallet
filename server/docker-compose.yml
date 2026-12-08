@@ -1,0 +1,15 @@
+# Local run: docker compose up --build   (needs sponsor/.env — create it with `npm run keygen`)
+services:
+  sponsor:
+    build: .
+    env_file: .env
+    environment:
+      DB_PATH: /app/data/sponsor.db
+      PORT: 8787
+    ports:
+      - "8787:8787"
+    volumes:
+      - sponsor-data:/app/data
+    restart: unless-stopped
+volumes:
+  sponsor-data:

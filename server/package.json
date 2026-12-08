@@ -1,0 +1,22 @@
+{
+  "name": "tap-sponsor",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Devnet sponsor: funds new tap wallets (phone key + wallet) from a sponsor key. DEVNET ONLY.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/server.ts",
+    "keygen": "node scripts/keygen.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@solana/web3.js": "1.98.4"
+  },
+  "devDependencies": {
+    "@types/node": "^22.18.0",
+    "typescript": "^5.9.3"
+  }
+}
