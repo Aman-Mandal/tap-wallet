@@ -720,6 +720,7 @@ function useWalletState() {
           raw: h.raw,
           price: m?.price ?? 0,
           hasPrice: m?.price !== undefined,
+          priceSource: m?.priceSource,
           icon: m?.icon,
           decimals: h.decimals,
           change24h: m?.change24h ?? 0,

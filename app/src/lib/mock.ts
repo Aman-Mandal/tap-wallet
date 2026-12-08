@@ -14,6 +14,8 @@ export type Token = {
   /** USD price, 0 when unknown (unknown devnet token) */
   price: number;
   hasPrice: boolean;
+  /** where the price came from (CoinGecko, or Jupiter as fallback) */
+  priceSource?: string;
   icon?: string;
   decimals: number;
   change24h: number;
