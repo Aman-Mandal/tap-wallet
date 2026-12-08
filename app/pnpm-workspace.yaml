@@ -1,0 +1,8 @@
+# pnpm settings for the wallet app (not a multi-package workspace).
+# These packages only build optional native Node addons (web3.js -> jayson -> ws, bigint-buffer); React Native never
+# loads them and each falls back to pure JS. Denying their install scripts explicitly keeps strict CI installs (EAS)
+# from failing with ERR_PNPM_IGNORED_BUILDS.
+allowBuilds:
+  bigint-buffer: false
+  bufferutil: false
+  utf-8-validate: false
