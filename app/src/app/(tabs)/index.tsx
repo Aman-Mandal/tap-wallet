@@ -11,6 +11,7 @@ import { IconButton } from '@/components/Button';
 import { Chip, Skeleton } from '@/components/Bits';
 import { toast } from '@/components/Toast';
 import { humanError } from '@/chain/rpc';
+import { MARKET_SOURCE } from '@/chain/market';
 import { Icon, type IconName } from '@/components/Icon';
 import { Press } from '@/components/Press';
 import { RollingNumber } from '@/components/RollingNumber';
@@ -293,7 +294,7 @@ export default function Home() {
           {w.loaded.balances ? (
             <Animated.View entering={fade(200)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <T v="caption" color={colors.w64}>
-                {w.tokens.map((t) => t.symbol).join(' · ')} · devnet
+                {w.tokens.map((t) => t.symbol).join(' · ')} · devnet{w.tokens.some((t) => t.priceSource === MARKET_SOURCE) ? ` · prices by ${MARKET_SOURCE}` : ''}
               </T>
               {Math.abs(ch) >= 0.005 && (
                 <View style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 99, backgroundColor: 'rgba(255,255,255,0.12)' }}>
@@ -384,11 +385,18 @@ export default function Home() {
                     <TxRow tx={tx} c={w.contact(tx.contactId)} now={now} onPress={() => router.push({ pathname: '/tx/[id]', params: { id: tx.id } })} />
                   </Animated.View>
                 ))
-              : w.tokens.map((t, i) => (
-                  <Animated.View key={t.symbol} entering={rise(i * 50)}>
-                    <TokenLightRow t={t} onPress={() => router.push({ pathname: '/token/[symbol]', params: { symbol: t.id } })} />
-                  </Animated.View>
-                ))}
+              : [
+                  ...w.tokens.map((t, i) => (
+                    <Animated.View key={t.symbol} entering={rise(i * 50)}>
+                      <TokenLightRow t={t} onPress={() => router.push({ pathname: '/token/[symbol]', params: { symbol: t.id } })} />
+                    </Animated.View>
+                  )),
+                  w.tokens.some((t) => t.priceSource) ? (
+                    <T key="src" v="caption" color={colors.inkMuted} center style={{ marginTop: 6 }}>
+                      Prices by {[...new Set(w.tokens.map((t) => t.priceSource).filter(Boolean))].join(' and ')}{w.tokens.some((t) => t.priceSource === MARKET_SOURCE) ? ' API' : ''}
+                    </T>
+                  ) : null,
+                ]}
           </Animated.ScrollView>
         </GestureDetector>
       </Animated.View>

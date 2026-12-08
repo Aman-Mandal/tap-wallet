@@ -110,7 +110,7 @@ export default function Amount() {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 6, paddingRight: 12, paddingVertical: 5, borderRadius: 99, backgroundColor: 'rgba(0,0,0,0.28)' }}>
             <Coin t={t} size={20} />
             <T v="caption" color={colors.w80}>
-              {t.hasPrice ? `≈ ${usd(amt * t.price)}` : t.name}
+              {t.hasPrice ? `≈ ${usd(amt * t.price)}${t.priceSource ? ` · ${t.priceSource}` : ''}` : t.name}
             </T>
             {holding.length > 1 && <Icon name="chevronDown" size={14} color={colors.w55} />}
           </View>
