@@ -1,0 +1,9 @@
+{
+  "name": "card-vault-measure",
+  "version": "0.1.0",
+  "type": "module",
+  "dependencies": {
+    "@solana/web3.js": "^1.98.0",
+    "@sqds/multisig": "^2.1.4"
+  }
+}
