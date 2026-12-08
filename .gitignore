@@ -1,0 +1,12 @@
+node_modules/
+target/
+.env
+.env.*
+!.env.example
+*.keypair.json
+*-keypair.json
+dist/
+*.apk
+*.aab
+.DS_Store
+test-ledger/
