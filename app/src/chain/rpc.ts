@@ -1,3 +1,4 @@
+import { WalletSigner, type PhoneSigner } from './keys';
 import { ComputeBudgetProgram, Connection, Keypair, TransactionMessage, VersionedTransaction, type AddressLookupTableAccount, type TransactionInstruction } from '@solana/web3.js';
 import { RPC_URL, SQUADS_PROGRAM, VAULT_PROGRAM } from './config';
 
@@ -37,13 +38,19 @@ export class TxError extends Error {
  * Builds, signs, sends and confirms a v0 transaction. The first signer pays the fee. Re-broadcasts until confirmed or
  * the blockhash expires (then nothing was applied). Program errors come back as TxError with the logs.
  */
-export async function sendTx(ixs: TransactionInstruction[], signers: Keypair[], opts: { cu?: number; lookups?: AddressLookupTableAccount[] } = {}) {
+/** A transaction signer: a local key (recovery phrase, fresh account keys, built-in phone key) or a wallet-held phone key. */
+export type AnySigner = Keypair | PhoneSigner;
+
+export async function sendTx(ixs: TransactionInstruction[], signers: AnySigner[], opts: { cu?: number; lookups?: AddressLookupTableAccount[] } = {}) {
   const payer = signers[0];
   const { blockhash, lastValidBlockHeight } = await retry(() => conn.getLatestBlockhash('confirmed'));
   const all = opts.cu ? [ComputeBudgetProgram.setComputeUnitLimit({ units: opts.cu }), ...ixs] : ixs;
   const msg = new TransactionMessage({ payerKey: payer.publicKey, recentBlockhash: blockhash, instructions: all }).compileToV0Message(opts.lookups);
   const tx = new VersionedTransaction(msg);
-  tx.sign(signers);
+  // Local keys sign first; a wallet-held phone key (MWA) signs last, so its approval screen sees the final transaction.
+  const local = signers.filter((k): k is Keypair => k instanceof Keypair);
+  if (local.length) tx.sign(local);
+  for (const k of signers) if (k instanceof WalletSigner) await k.signTransaction(tx);
   const raw = tx.serialize();
   let sig: string;
   try {
@@ -118,8 +125,13 @@ export function humanError(e: unknown): string {
 function humanErrorText(e: unknown): string {
   const msg = String((e as Error)?.message ?? e ?? '');
   const logs = e instanceof TxError ? e.logs.join('\n') : '';
-  const all = msg + '\n' + logs;
+  const all = msg + '\n' + logs + '\n' + String((e as { code?: unknown })?.code ?? '');
   if ((e as { kind?: string })?.kind && e instanceof Error) return e.message; // CardError: already human
+  // Mobile Wallet Adapter (phone key held by Seed Vault / a wallet app)
+  if (/^Your wallet app/.test(msg)) return msg;
+  if (/ERROR_WALLET_NOT_FOUND|Found no installed wallet/i.test(all)) return 'No wallet app found on this phone. Install one, or use Seed Vault on Seeker.';
+  if (/declined|rejected|not signed|ERROR_AUTHORIZATION_FAILED|ERROR_NOT_SIGNED|cancell?ed by the user|^-[13]$/im.test(all)) return 'You cancelled in your wallet app. Nothing was sent.';
+  if (/ERROR_SESSION_CLOSED|ERROR_SESSION_TIMEOUT|ERROR_ASSOCIATION/i.test(all)) return 'Your wallet app closed before signing. Try again.';
   const vc = /card-vault error (\d+)/.exec(all);
   if (vc && VAULT_ERR[+vc[1]]) return VAULT_ERR[+vc[1]];
   const vaultFail = new RegExp(`Program ${VAULT_PROGRAM.toBase58()} failed: custom program error: 0x([0-9a-f]+)`, 'i').exec(all);

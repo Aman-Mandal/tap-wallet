@@ -4,7 +4,8 @@ import { Buffer, concat, hex, lp, sha256, u32, u64 } from './bytes';
 import { POLICY, SQUADS_PROGRAM, TOKEN_2022_PROGRAM, TOKEN_PROGRAM, ATA_PROGRAM, VAULT_PROGRAM } from './config';
 import { challengeFields, DEFAULT_COUNTRY } from './emv';
 import { r2Of } from './rsa';
-import { conn, retry, sendTx } from './rpc';
+import { conn, retry, sendTx, type AnySigner } from './rpc';
+import type { PhoneSigner } from './keys';
 import type { Tap } from './card';
 
 // Client for card-vault v4 + Squads v4 (docs/vault-spec.md). Port of program/client/e2e.mjs, with the phone key
@@ -135,7 +136,7 @@ const tapData = (t: Tap) => concat(lp(t.signature), lp(t.cardData), t.term8 ? lp
  * Account creation in ONE transaction (spec "client obligations"): Squads controlled multisig {phone, cosigner PDA},
  * card-vault InitConfig, and the first card. Atomic: either the whole wallet exists or nothing does.
  */
-export async function createVault(phone: Keypair, modulus: Buffer, recovery?: PublicKey, policy: Policy = POLICY) {
+export async function createVault(phone: PhoneSigner, modulus: Buffer, recovery?: PublicKey, policy: Policy = POLICY) {
   const createKey = Keypair.generate();
   const [msPda] = multisig.getMultisigPda({ createKey: createKey.publicKey });
   const v = vaultKeys(msPda);
@@ -212,7 +213,7 @@ async function waitTapFree(v: VaultKeys) {
  * signed by the owner or the recovery key: on a new phone (lost-phone recovery) `signer` = the recovery key, `phone`
  * (the new phone key, not yet a member) only pays.
  */
-export async function lockTap(v: VaultKeys, phone: Keypair, h: Buffer, signer: Keypair = phone) {
+export async function lockTap(v: VaultKeys, phone: PhoneSigner, h: Buffer, signer: AnySigner = phone) {
   await waitTapFree(v);
   return sendTx([commitIx(v, signer.publicKey, phone.publicKey, { h })], signer === phone ? [phone] : [phone, signer]);
 }
@@ -249,10 +250,10 @@ export type CardProof = { keyHash: string; tap: Tap };
 /** The second factor next to the phone: a card tap, or the recovery phrase's key (used once, never stored). */
 export type Second = CardProof | { recovery: Keypair };
 const split = (x?: Second) => (!x ? {} : 'recovery' in x ? { backup: x.recovery } : { card: x });
-function auth(v: VaultKeys, { owner, backup, card }: { owner?: Keypair; backup?: Keypair; card?: CardProof }) {
+function auth(v: VaultKeys, { owner, backup, card }: { owner?: PhoneSigner; backup?: Keypair; card?: CardProof }) {
   let mask = 0;
   const keys: AccountMeta[] = [];
-  const signers: Keypair[] = [];
+  const signers: AnySigner[] = [];
   let tail = Buffer.alloc(0);
   if (owner) {
     mask |= 1;
@@ -283,18 +284,18 @@ export const purpose = {
 };
 export const nextActionPda = (v: VaultKeys, nonce: bigint) => pda(Buffer.from('action'), v.configPda.toBuffer(), u64(nonce));
 
-export async function freeze(v: VaultKeys, phone: Keypair) {
+export async function freeze(v: VaultKeys, phone: PhoneSigner) {
   const a = auth(v, { owner: phone });
   return sendTx([new TransactionInstruction({ programId: VAULT_PROGRAM, data: concat([9], a.data), keys: [W(v.configPda), ...a.keys] })], [phone]);
 }
 
-export async function unfreeze(v: VaultKeys, phone: Keypair, second: Second) {
+export async function unfreeze(v: VaultKeys, phone: PhoneSigner, second: Second) {
   const a = auth(v, { owner: phone, ...split(second) });
   return sendTx([new TransactionInstruction({ programId: VAULT_PROGRAM, data: concat([10], a.data), keys: [W(v.configPda), ...a.keys] })], [phone, ...a.signers.slice(1)], { cu: CU_TAP });
 }
 
 /** Instant removal with two factors: this phone + a card tap (any active card, the one being removed included) or the recovery phrase. */
-export async function revokeCard(v: VaultKeys, phone: Keypair, targetKeyHash: string, second: Second) {
+export async function revokeCard(v: VaultKeys, phone: PhoneSigner, targetKeyHash: string, second: Second) {
   const a = auth(v, { owner: phone, ...split(second) });
   return sendTx(
     [new TransactionInstruction({ programId: VAULT_PROGRAM, data: concat([4], a.data), keys: [W(v.configPda), W(cardPda(v, Buffer.from(targetKeyHash, 'hex'))), ...a.keys] })],
@@ -304,7 +305,7 @@ export async function revokeCard(v: VaultKeys, phone: Keypair, targetKeyHash: st
 }
 
 /** StartAction (time-locked): this phone + a card tap or the recovery phrase (v5: the phone alone can't start anything). */
-export async function startAction(v: VaultKeys, phone: Keypair, action: PublicKey, kind: number, payload: Buffer, second?: Second) {
+export async function startAction(v: VaultKeys, phone: PhoneSigner, action: PublicKey, kind: number, payload: Buffer, second?: Second) {
   const a = auth(v, { owner: phone, ...split(second) });
   const ix = new TransactionInstruction({
     programId: VAULT_PROGRAM,
@@ -320,7 +321,7 @@ export async function startAction(v: VaultKeys, phone: Keypair, action: PublicKe
  * makes it the owner and retires the phrase (single use). Cancellers: any card or the recovery key, never the old phone.
  * `newPhone` only pays here (it is not a member yet).
  */
-export async function startRecovery(v: VaultKeys, newPhone: Keypair, recovery: Keypair, card: CardProof, action: PublicKey) {
+export async function startRecovery(v: VaultKeys, newPhone: PhoneSigner, recovery: Keypair, card: CardProof, action: PublicKey) {
   const a = auth(v, { backup: recovery, card });
   const ix = new TransactionInstruction({
     programId: VAULT_PROGRAM,
@@ -330,19 +331,19 @@ export async function startRecovery(v: VaultKeys, newPhone: Keypair, recovery: K
   return sendTx([ix], [newPhone, recovery], { cu: CU_TAP });
 }
 
-export async function cancelAction(v: VaultKeys, phone: Keypair, action: PublicKey) {
+export async function cancelAction(v: VaultKeys, phone: PhoneSigner, action: PublicKey) {
   const a = auth(v, { owner: phone });
   return sendTx([new TransactionInstruction({ programId: VAULT_PROGRAM, data: concat([7], a.data), keys: [R(v.configPda), W(action), ...a.keys] })], [phone]);
 }
 
 /** CancelAction proven by a card tap only (e.g. stopping a phone-alone RemoveCard, where the phone is not a canceller). */
-export async function cancelActionWithCard(v: VaultKeys, phone: Keypair, action: PublicKey, card: { keyHash: string; tap: Tap }) {
+export async function cancelActionWithCard(v: VaultKeys, phone: PhoneSigner, action: PublicKey, card: { keyHash: string; tap: Tap }) {
   const a = auth(v, { card });
   return sendTx([new TransactionInstruction({ programId: VAULT_PROGRAM, data: concat([7], a.data), keys: [R(v.configPda), W(action), ...a.keys] })], [phone], { cu: CU_TAP });
 }
 
 /** ExecuteAction after the time-lock (anyone may send it; the app does). AddCard needs the new card's key. */
-export async function executeAction(v: VaultKeys, phone: Keypair, action: ChainAction, opts: { modulus?: Buffer } = {}) {
+export async function executeAction(v: VaultKeys, phone: PhoneSigner, action: ChainAction, opts: { modulus?: Buffer } = {}) {
   const extra: AccountMeta[] = [];
   let data = Buffer.alloc(0);
   if (action.kind === KIND.ADD_CARD) {
@@ -362,7 +363,7 @@ export async function executeAction(v: VaultKeys, phone: Keypair, action: ChainA
   return sendTx([ix], [phone], { cu: 300_000 });
 }
 
-export async function closeAction(v: VaultKeys, phone: Keypair, action: PublicKey, owner: PublicKey) {
+export async function closeAction(v: VaultKeys, phone: PhoneSigner, action: PublicKey, owner: PublicKey) {
   return sendTx([new TransactionInstruction({ programId: VAULT_PROGRAM, data: Buffer.from([14]), keys: [R(v.configPda), W(action), W(owner)] })], [phone]);
 }
 
@@ -402,7 +403,7 @@ export type PrepareOpts = { lock?: { currency: string } };
  * Step 1 of a send: the phone creates the Squads VaultTransaction + Proposal and votes. Returns the challenge the card
  * must sign, computed from the VaultTransaction as stored on chain (spec: never from local data).
  */
-export async function prepareSend(v: VaultKeys, phone: Keypair, s: SendSpec, opts: PrepareOpts = {}): Promise<Prepared> {
+export async function prepareSend(v: VaultKeys, phone: PhoneSigner, s: SendSpec, opts: PrepareOpts = {}): Promise<Prepared> {
   const pre: TransactionInstruction[] = [];
   if (s.kind === 'spl') {
     const dst = ataOf(s.to, s.mint, s.program);
@@ -421,7 +422,7 @@ export async function prepareSend(v: VaultKeys, phone: Keypair, s: SendSpec, opt
  */
 export async function prepareTx(
   v: VaultKeys,
-  phone: Keypair,
+  phone: PhoneSigner,
   inner: TransactionInstruction[],
   opts: PrepareOpts & { pre?: TransactionInstruction[]; dest?: PublicKey } = {},
 ): Promise<Prepared> {
@@ -464,7 +465,7 @@ const tooLarge = (e: unknown) => /too large|overrun|exceeds|RangeError|encoding/
  * Step 2: card-vault checks the tap and votes with the cosigner PDA (instant: send_delay is 0 for wallets made by this
  * app), then Squads executes the transfer — both in one transaction, so the money moves or nothing happens.
  */
-export async function approveAndExecute(v: VaultKeys, phone: Keypair, p: Prepared, card: { keyHash: string; tap: Tap }, opts: { executeCu?: number; lookups?: AddressLookupTableAccount[] } = {}) {
+export async function approveAndExecute(v: VaultKeys, phone: PhoneSigner, p: Prepared, card: { keyHash: string; tap: Tap }, opts: { executeCu?: number; lookups?: AddressLookupTableAccount[] } = {}) {
   const approve = new TransactionInstruction({
     programId: VAULT_PROGRAM,
     data: concat([5, 0], tapData(card.tap)),
@@ -498,7 +499,7 @@ export async function approveAndExecute(v: VaultKeys, phone: Keypair, p: Prepare
  * After a send executed: close its Squads transaction + proposal accounts, rent back to the phone key. Only works for
  * wallets created with a rent collector (all wallets made after 2026-11-22); older ones keep the accounts.
  */
-export async function reclaimRent(v: VaultKeys, phone: Keypair, index: bigint) {
+export async function reclaimRent(v: VaultKeys, phone: PhoneSigner, index: bigint) {
   const ms = await retry(() => multisig.accounts.Multisig.fromAccountAddress(conn, v.msPda));
   if (!ms.rentCollector?.equals(phone.publicKey)) return null;
   return sendTx([multisig.instructions.vaultTransactionAccountsClose({ multisigPda: v.msPda, rentCollector: phone.publicKey, transactionIndex: index })], [phone]);
