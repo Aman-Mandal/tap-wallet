@@ -1,5 +1,5 @@
-import { WalletSigner, type PhoneSigner } from './keys';
-import { ComputeBudgetProgram, Connection, Keypair, TransactionMessage, VersionedTransaction, type AddressLookupTableAccount, type TransactionInstruction } from '@solana/web3.js';
+import { ComputeBudgetProgram, Connection, Keypair, type PublicKey, TransactionMessage, VersionedTransaction, type AddressLookupTableAccount, type TransactionInstruction } from '@solana/web3.js';
+import { Buffer } from './bytes';
 import { RPC_URL, SQUADS_PROGRAM, VAULT_PROGRAM } from './config';
 
 export const conn = new Connection(RPC_URL, { commitment: 'confirmed', disableRetryOnRateLimit: false });
@@ -38,8 +38,24 @@ export class TxError extends Error {
  * Builds, signs, sends and confirms a v0 transaction. The first signer pays the fee. Re-broadcasts until confirmed or
  * the blockhash expires (then nothing was applied). Program errors come back as TxError with the logs.
  */
+/** A signer that signs elsewhere (the phone key held by an MWA wallet, `keys.ts` WalletSigner). Kept structural so this
+ * file never imports the wallet code (the Node test scripts load it). */
+export type ExternalSigner = { publicKey: PublicKey; signTransaction(tx: VersionedTransaction): Promise<VersionedTransaction> };
+/**
+ * Takes the phone key's signature from what a wallet returned and puts it into `tx`. Refuses if the wallet changed the
+ * message (other signatures would no longer match, and the user would have approved something else) or didn't sign.
+ */
+export function mergeExternalSignature(tx: VersionedTransaction, signed: VersionedTransaction, signer: PublicKey) {
+  if (!Buffer.from(signed.message.serialize()).equals(Buffer.from(tx.message.serialize()))) throw new Error('Your wallet app changed the transaction, so it can’t be sent. Try again or use another wallet.');
+  const i = tx.message.staticAccountKeys.findIndex((k) => k.equals(signer));
+  const sig = i < 0 ? undefined : signed.signatures[i];
+  if (!sig || sig.every((b) => b === 0)) throw new Error('Your wallet app didn’t sign.');
+  tx.signatures[i] = sig;
+  return tx;
+}
+
 /** A transaction signer: a local key (recovery phrase, fresh account keys, built-in phone key) or a wallet-held phone key. */
-export type AnySigner = Keypair | PhoneSigner;
+export type AnySigner = Keypair | ExternalSigner;
 
 export async function sendTx(ixs: TransactionInstruction[], signers: AnySigner[], opts: { cu?: number; lookups?: AddressLookupTableAccount[] } = {}) {
   const payer = signers[0];
@@ -50,7 +66,7 @@ export async function sendTx(ixs: TransactionInstruction[], signers: AnySigner[]
   // Local keys sign first; a wallet-held phone key (MWA) signs last, so its approval screen sees the final transaction.
   const local = signers.filter((k): k is Keypair => k instanceof Keypair);
   if (local.length) tx.sign(local);
-  for (const k of signers) if (k instanceof WalletSigner) await k.signTransaction(tx);
+  for (const k of signers) if (!(k instanceof Keypair)) await k.signTransaction(tx);
   const raw = tx.serialize();
   let sig: string;
   try {

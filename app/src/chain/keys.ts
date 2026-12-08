@@ -2,6 +2,7 @@ import { Keypair, PublicKey, VersionedTransaction } from '@solana/web3.js';
 import { transact } from '@solana-mobile/mobile-wallet-adapter-protocol-web3js';
 import * as SecureStore from 'expo-secure-store';
 import { Buffer, fromHex, hex } from './bytes';
+import { mergeExternalSignature } from './rpc';
 
 /**
  * The phone key (Squads member + card-vault owner + fee payer). Two kinds:
@@ -30,7 +31,6 @@ export class WalletSigner {
 
   /** Asks the wallet to sign. Throws if the wallet answers with another account or changes the transaction. */
   async signTransaction(tx: VersionedTransaction): Promise<VersionedTransaction> {
-    const before = Buffer.from(tx.message.serialize());
     const signed = await transact(async (w) => {
       const auth = await w.authorize({ chain: MWA_CHAIN, identity: APP_IDENTITY, auth_token: this.authToken });
       const addr = auth.accounts.map((a) => new PublicKey(Buffer.from(a.address, 'base64')));
@@ -42,11 +42,7 @@ export class WalletSigner {
       const [out] = await w.signTransactions({ transactions: [tx] });
       return out;
     });
-    if (!Buffer.from(signed.message.serialize()).equals(before)) throw new Error('Your wallet app changed the transaction, so it can’t be sent. Try again or use another wallet.');
-    const i = tx.message.staticAccountKeys.findIndex((k) => k.equals(this.publicKey));
-    if (i < 0 || !signed.signatures[i]) throw new Error('Your wallet app didn’t sign.');
-    tx.signatures[i] = signed.signatures[i];
-    return tx;
+    return mergeExternalSignature(tx, signed, this.publicKey);
   }
 }
 
