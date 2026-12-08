@@ -14,6 +14,7 @@ import { useWallet } from '@/lib/store';
 import { colors } from '@/lib/theme';
 import { fromRaw, num, usd } from '@/lib/format';
 import { rise } from '@/lib/motion';
+import { MarketCheck } from '@/components/MarketCheck';
 
 function Line({ k, v, sub, i, color }: { k: string; v: React.ReactNode; sub?: string; i: number; color?: string }) {
   return (
@@ -110,6 +111,7 @@ export default function SwapReview() {
             />
           </Glass>
         </Animated.View>
+        <MarketCheck tokens={[{ id: tIn.id, symbol: tIn.symbol }, { id: tOut.id, symbol: tOut.symbol }]} swap={{ inId: tIn.id, outId: tOut.id, rate: out / inAmt }} />
         {blocked && (
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', padding: 12, borderRadius: 14, backgroundColor: w.frozen ? 'rgba(61,123,217,0.22)' : 'rgba(242,169,59,0.18)' }}>
             <Icon name={w.frozen ? 'snow' : 'info'} size={16} color={w.frozen ? '#9BD8FF' : colors.amber} />

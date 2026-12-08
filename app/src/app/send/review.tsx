@@ -14,6 +14,7 @@ import { useWallet } from '@/lib/store';
 import { colors } from '@/lib/theme';
 import { shortAddr, token, usd } from '@/lib/format';
 import { rise } from '@/lib/motion';
+import { MarketCheck } from '@/components/MarketCheck';
 
 function Line({ k, v, sub, i }: { k: string; v: React.ReactNode; sub?: string; i: number }) {
   return (
@@ -100,6 +101,7 @@ export default function Review() {
           <Icon name="edit" size={18} color={colors.w55} />
           <TextInput value={note} onChangeText={setNote} placeholder="Add a note" placeholderTextColor={colors.w40} style={{ flex: 1, color: '#fff', fontFamily: 'Onest_400Regular', fontSize: 15 }} maxLength={60} />
         </Animated.View>
+        <MarketCheck tokens={[{ id: t.id, symbol: t.symbol }]} />
         {blocked && (
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', padding: 12, borderRadius: 14, backgroundColor: w.frozen ? 'rgba(61,123,217,0.22)' : 'rgba(242,169,59,0.18)' }}>
             <Icon name={w.frozen ? 'snow' : 'info'} size={16} color={w.frozen ? '#9BD8FF' : colors.amber} />
