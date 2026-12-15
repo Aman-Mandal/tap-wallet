@@ -7,6 +7,10 @@ or your wallet app) and a tap of your everyday contactless bank card. The card's
 exact transaction; a Solana program verifies that RSA signature on-chain and only then co-signs. No extra device, no
 seed phrase on screen, and a stolen phone alone can't move anything.
 
+- **Demo video:** https://youtu.be/DKFxMBy-qEk
+- **Android APK:** [tap-judge.apk](https://github.com/Aman-Mandal/tap-wallet/releases/latest/download/tap-judge.apk)
+  ([release v1.0-hackathon](https://github.com/Aman-Mandal/tap-wallet/releases/tag/v1.0-hackathon))
+
 > Devnet only. Not audited. Do not use with real funds.
 
 ## How it works
@@ -68,7 +72,7 @@ Deployed on devnet: card-vault `HkXd4voUantxwKLCbTeexxrDbLQbB8d8qESZovAXMmSq`, S
 
 ## Run it
 
-**Install the APK** (`tap-judge.apk` in the GitHub release). Devnet only; new wallets are funded with
+**Install the APK** ([`tap-judge.apk`](https://github.com/Aman-Mandal/tap-wallet/releases/latest/download/tap-judge.apk) in the [GitHub release](https://github.com/Aman-Mandal/tap-wallet/releases/tag/v1.0-hackathon)). Devnet only; new wallets are funded with
 devnet SOL automatically.
 
 - **Android phone with NFC + a contactless Visa or Mastercard**: create a wallet, hold the card to the back of the phone.
