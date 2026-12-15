@@ -107,8 +107,9 @@ export async function loadCpmmPool(id: PublicKey): Promise<CpmmPool> {
  * strangers on devnet have meaningless prices, so only these are used. Small: big swaps move the price a lot.
  */
 export const DEVNET_POOLS: { id: PublicKey; mints: [string, string] }[] = [
-  // SOL / USDC (Circle devnet), created 2026-12-03 with 0.2756 SOL + 20 USDC at $72.58
-  { id: new PublicKey('2wGNwS7BN4zgCgDSw7JDhFmMZrUA9iEPPYpumKJ5AA51'), mints: [SOL_MINT, DEVNET_USDC] },
+  // SOL / USDC (Circle devnet), created 2026-12-15 with 0.5219 SOL + 29 USDC at $55.56; sponsor-owned only.
+  // (The 2026-12-03 pool 2wGNwS7B… drifted to $4 after other LPs joined; the emvprobe app still uses it.)
+  { id: new PublicKey('GvDiUh57USf3e4rihXA88kHhMs2iWA6iN1RDKVLmDCam'), mints: [SOL_MINT, DEVNET_USDC] },
 ];
 export const poolFor = (a: PublicKey, b: PublicKey) => DEVNET_POOLS.find((p) => p.mints.includes(a.toBase58()) && p.mints.includes(b.toBase58()) && !a.equals(b))?.id ?? null;
 

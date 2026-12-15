@@ -106,20 +106,6 @@ Tests: `program/client/e2e.mjs` (179 checks against the real Squads program on a
 `app/scripts/chain-e2e.ts` (40 checks of the app's chain code on devnet), `app/scripts/wallet-signer-e2e.ts` (MWA
 signing path on devnet).
 
-## Before and during the hackathon
-
-tap started before the Long Tail hackathon. Built **before 1 Dec 2026**: the card-vault program (card signature
-verification, Squads cosigner, time-locked recovery rules, single-use "lock then randomness" taps), EMV card reading, the
-devnet funding service, and the first version of the app (create, cards, send, receive, freeze).
-
-Built **during the hackathon (from 1 Dec)**:
-- Swap (Raydium CPMM, approved by one card tap)
-- Mastercard support (card-vault v5.2: INTERNAL AUTHENTICATE over the one-time code)
-- Lost-phone recovery in the app (card + recovery phrase on a new phone)
-- **Mobile Wallet Adapter phone key** (Seed Vault / wallet app as factor 1, tamper-checked signing)
-- **CoinGecko**: server proxy, prices, token chart + market facts, "Check before you tap" on Send and Swap
-- This repository's app scaffold from the Solana Mobile template, and the judge build
-
 ## Limits (stated plainly)
 
 The card proves the card was **present**, not that you **meant** this transaction: it has no screen and the phone is

@@ -24,7 +24,8 @@
     "judge": {
       "extends": "preview",
       "env": {
-        "EXPO_PUBLIC_TEST_CARDS": "1"
+        "EXPO_PUBLIC_TEST_CARDS": "1",
+        "ORG_GRADLE_PROJECT_reactNativeArchitectures": "arm64-v8a"
       }
     }
   },
