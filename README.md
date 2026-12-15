@@ -68,9 +68,22 @@ Deployed on devnet: card-vault `HkXd4voUantxwKLCbTeexxrDbLQbB8d8qESZovAXMmSq`, S
 
 ## Run it
 
-**Install the APK** (GitHub release) on an Android phone with NFC and a contactless Visa or Mastercard, or on an
-emulator with [Fake Wallet](https://github.com/solana-mobile/mobile-wallet-adapter/releases) installed and the
-**devnet demo card** (a software key labelled as such; no NFC needed).
+**Install the APK** (`tap-judge.apk` in the GitHub release). Devnet only; new wallets are funded with
+devnet SOL automatically.
+
+- **Android phone with NFC + a contactless Visa or Mastercard**: create a wallet, hold the card to the back of the phone.
+- **No card / no NFC / emulator**: pick the **devnet test card** when asked for a card. It is a software key that signs
+  like a card chip, labelled "Test card" everywhere; the program verifies it exactly like a real one.
+- **Phone key**: "Seed Vault or my wallet app" (Seed Vault on Seeker, Phantom / Solflare, or
+  [Fake Wallet](https://github.com/solana-mobile/mobile-wallet-adapter/releases) on an emulator), or "Let tap keep it".
+
+A short path through the app: create wallet → Home → Send 0.01 SOL (review shows CoinGecko value and checks) → tap →
+Sent; then Swap SOL → USDC (review compares our pool's rate with the CoinGecko market price); open a token for its
+chart and market facts.
+
+**Expo Go** (iPhone or Android, no build): `cd app && pnpm install && pnpm exec expo start --go`, with
+`EXPO_PUBLIC_TEST_CARDS=1` in `app/.env.local`. Use "Let tap keep it" and the test card: Expo Go has neither NFC nor
+Mobile Wallet Adapter.
 
 **Build from source**
 
