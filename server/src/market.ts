@@ -114,6 +114,8 @@ export async function token(q: URLSearchParams) {
     const list: any[] = Array.isArray(pools?.data) ? pools.data : [];
     const top = list[0];
     const pa = top?.attributes ?? {};
+    // The pool lists our token as base or quote; take that side's price (e.g. SOL is the quote of MONERO / SOL).
+    const isQuote = top?.relationships?.quote_token?.data?.id === `${NET}_${mint}`;
     const liquidity = list.reduce((s, p) => s + (num(p?.attributes?.reserve_in_usd) ?? 0), 0);
     return {
       source: 'CoinGecko',
@@ -134,10 +136,11 @@ export async function token(q: URLSearchParams) {
             address: pa.address ?? top.id?.replace(/^solana_/, '') ?? null,
             name: pa.name ?? null,
             dex: top.relationships?.dex?.data?.id ?? null,
-            priceUsd: num(pa.base_token_price_usd),
+            priceUsd: num(isQuote ? pa.quote_token_price_usd : pa.base_token_price_usd),
             liquidityUsd: num(pa.reserve_in_usd),
             volume24h: num(pa.volume_usd?.h24),
-            change24h: num(pa.price_change_percentage?.h24),
+            // Pool price change is for the base token; only meaningful when ours is the base.
+            change24h: isQuote ? null : num(pa.price_change_percentage?.h24),
           }
         : null,
     };

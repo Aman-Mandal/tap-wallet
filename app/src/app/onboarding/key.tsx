@@ -12,6 +12,7 @@ import { haptic } from '@/lib/haptics';
 import { rise } from '@/lib/motion';
 import { useWallet } from '@/lib/store';
 import { humanError } from '@/chain/rpc';
+import { walletAppAvailable } from '@/chain/keys';
 import { shortAddr } from '@/lib/format';
 
 /**
@@ -59,12 +60,16 @@ export default function PhoneKey() {
           </T>
         </View>
         <Animated.View entering={rise(120)} style={{ gap: 10, marginTop: 18 }}>
-          <Row
-            icon="shield"
-            title="Seed Vault or my wallet app"
-            subtitle={connected ?? (busy ? 'Waiting for your wallet…' : 'Recommended. Seeker’s secure hardware, or Phantom / Solflare')}
-            onPress={useWalletApp}
-          />
+          {walletAppAvailable ? (
+            <Row
+              icon="shield"
+              title="Seed Vault or my wallet app"
+              subtitle={connected ?? (busy ? 'Waiting for your wallet…' : 'Recommended. Seeker’s secure hardware, or Phantom / Solflare')}
+              onPress={useWalletApp}
+            />
+          ) : (
+            <Row icon="shield" title="Seed Vault or my wallet app" subtitle="Needs the tap Android app (not available here)" />
+          )}
           <Row icon="key" title="Let tap keep it" subtitle="A new key stored in this phone’s secure storage" onPress={busy ? undefined : go} />
         </Animated.View>
         {error && (

@@ -1,5 +1,5 @@
 import { Keypair, PublicKey, VersionedTransaction } from '@solana/web3.js';
-import { transact } from '@solana-mobile/mobile-wallet-adapter-protocol-web3js';
+import { NativeModules, Platform, TurboModuleRegistry } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { Buffer, fromHex, hex } from './bytes';
 import { mergeExternalSignature } from './rpc';
@@ -16,6 +16,20 @@ import { mergeExternalSignature } from './rpc';
 const SEED = 'phone-seed.v1';
 const WALLET = 'phone-wallet.v1';
 const OPTS: SecureStore.SecureStoreOptions = { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY };
+
+/**
+ * MWA needs its native module: Android dev/release builds only. Expo Go and iPhone don't have it, and the package looks the
+ * module up as soon as it is imported (getEnforcing), so it is loaded lazily and only when the module exists.
+ */
+export const walletAppAvailable =
+  Platform.OS === 'android' && !!(TurboModuleRegistry.get('SolanaMobileWalletAdapter') ?? NativeModules.SolanaMobileWalletAdapter);
+
+type Transact = typeof import('@solana-mobile/mobile-wallet-adapter-protocol-web3js').transact;
+const transact: Transact = (cb, config) => {
+  if (!walletAppAvailable) throw new Error('Wallet apps need the tap Android app. Here, let tap keep the key.');
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  return (require('@solana-mobile/mobile-wallet-adapter-protocol-web3js') as { transact: Transact }).transact(cb, config);
+};
 
 export const MWA_CHAIN = 'solana:devnet';
 export const APP_IDENTITY = { name: 'tap', uri: 'https://tap-landing-orpin.vercel.app', icon: 'icon.png' };
