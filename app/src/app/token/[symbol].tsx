@@ -105,7 +105,7 @@ export default function TokenDetail() {
         </Animated.View>
         <View style={{ paddingHorizontal: 20, marginTop: 10 }}>
           <T v="caption" color={colors.w40}>
-            {t.hasPrice ? `Price from ${t.priceSource ?? MARKET_SOURCE} (mainnet). Your balance is test money on Solana devnet.` : 'Balance on Solana devnet.'}
+            {t.hasPrice ? 'Mainnet price. Your balance is test money on Solana devnet.' : 'Balance on Solana devnet.'}
           </T>
         </View>
         {marketEnabled && mint && (

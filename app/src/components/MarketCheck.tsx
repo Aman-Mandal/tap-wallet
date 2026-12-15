@@ -39,14 +39,14 @@ export function MarketCheck({ tokens, swap }: { tokens: Tok[]; swap?: { inId: st
           const market = pin / pout;
           const diff = ((swap.rate - market) / market) * 100;
           const a = Math.abs(diff).toFixed(1);
-          if (diff <= -2) out.unshift({ level: 'warn', text: `This rate is ${a}% worse than the ${MARKET_SOURCE} market price. You’d get more elsewhere.` });
-          else out.unshift({ level: 'info', text: diff < 0 ? `Rate within ${a}% of the ${MARKET_SOURCE} market price.` : `Rate at or above the ${MARKET_SOURCE} market price.` });
+          if (diff <= -2) out.unshift({ level: 'warn', text: `This rate is ${a}% worse than the market price. You’d get more elsewhere.` });
+          else out.unshift({ level: 'info', text: diff < 0 ? `Rate within ${a}% of the market price.` : 'Rate at or above the market price.' });
         }
       }
       // No answer from the market service: say so, never "passed".
-      if (noData) out.push({ level: 'warn', text: `${MARKET_SOURCE} data is unavailable right now, so these tokens weren’t checked.` });
+      if (noData) out.push({ level: 'warn', text: 'Market data is unavailable right now, so these tokens weren’t checked.' });
       if (live) setItems(out);
-    })().catch(() => live && setItems([{ level: 'warn', text: `${MARKET_SOURCE} data is unavailable right now, so nothing was checked.` }]));
+    })().catch(() => live && setItems([{ level: 'warn', text: 'Market data is unavailable right now, so nothing was checked.' }]));
     return () => {
       live = false;
     };

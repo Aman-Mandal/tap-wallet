@@ -164,7 +164,7 @@ export default function Swap() {
             </T>
           </View>
           <T v="caption" color={colors.w55} style={{ textAlign: 'right' }}>
-            {tIn.hasPrice && amt ? `≈ ${usd(amt * tIn.price)}${tIn.priceSource ? ` · ${tIn.priceSource}` : ''}` : ' '}
+            {tIn.hasPrice && amt ? `≈ ${usd(amt * tIn.price)}` : ' '}
           </T>
         </Animated.View>
 
@@ -193,7 +193,7 @@ export default function Swap() {
             </View>
           </View>
           <T v="caption" color={colors.w55} style={{ textAlign: 'right' }}>
-            {quote && tOut.hasPrice ? `≈ ${usd(out * tOut.price)}${tOut.priceSource ? ` · ${tOut.priceSource}` : ''}` : ' '}
+            {quote && tOut.hasPrice ? `≈ ${usd(out * tOut.price)}` : ' '}
           </T>
         </Animated.View>
       </View>
