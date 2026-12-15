@@ -20,6 +20,12 @@
     "production": {
       "autoIncrement": true,
       "environment": "production"
+    },
+    "judge": {
+      "extends": "preview",
+      "env": {
+        "EXPO_PUBLIC_TEST_CARDS": "1"
+      }
     }
   },
   "submit": {
